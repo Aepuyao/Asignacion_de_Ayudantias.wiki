@@ -9,3 +9,4 @@ Sistema para facilitar la asignación y coordinación de horarios de ayudantía 
 - [[Objetivos y Criterios de Éxito|Objetivos-y-Criterios-de-Exito]]
 - [[Actores|Actores]]
 - [[Funcionalidades Principales|Funcionalidades-Principales]]
+- [[Modelo de Datos|Modelo-de-Datos]]

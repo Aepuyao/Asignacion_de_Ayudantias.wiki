@@ -6,3 +6,4 @@
 - [[Objetivos y Criterios de Éxito|Objetivos-y-Criterios-de-Exito]]
 - [[Actores|Actores]]
 - [[Funcionalidades Principales|Funcionalidades-Principales]]
+- [[Modelo de Datos|Modelo-de-Datos]]
