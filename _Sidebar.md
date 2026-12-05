@@ -7,3 +7,4 @@
 - [[Actores|Actores]]
 - [[Funcionalidades Principales|Funcionalidades-Principales]]
 - [[Modelo de Datos|Modelo-de-Datos]]
+- [[Algoritmo de Asignación|Algoritmo-de-Asignacion]]
