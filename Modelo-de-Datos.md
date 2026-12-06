@@ -10,12 +10,27 @@ Cada flecha va de una clave foránea a la tabla que referencia (muchos → uno).
 |---|---|
 | `usuario` | Perfil de cada cuenta de Supabase Auth. Se crea solo al registrarse. |
 | `planilla` | Conjunto de bloques horarios. Sin dueño (`id_usuario` nulo) es predefinida y de solo lectura, como la de la USM. |
-| `bloque` | Un bloque de una planilla: día (1 = lunes … 7 = domingo), hora de inicio y de término. |
+| `bloque` | Un bloque de una planilla: día (1 = lunes … 7 = domingo), hora de inicio y de término, y una `etiqueta` opcional con su nombre, como "1-2". |
 | `asignacion` | Proceso de asignación creado por un encargado sobre una planilla. Tiene un `codigo` único de 8 caracteres para unirse. |
 | `horario` | Horario de ayudantía: un bloque de la planilla y cuántos ayudantes necesita (`cant_ayudantes`). La `etiqueta` opcional distingue horarios en el mismo bloque. |
 | `seleccion` | Participación de un usuario en una asignación. `cant_ayudantias` es el máximo de horarios que puede recibir. |
 | `seleccion_horario` | Horarios en que el participante puede hacer ayudantía. |
 | `resultado` | Horarios en que quedó cada selección. `origen` indica si lo asignó el algoritmo (`automatica`) o el encargado (`manual`). |
+
+## Planilla USM
+
+La base de datos trae la planilla predefinida **USM** (id `00000000-0000-4000-8000-000000000001`): bloques de 70 minutos con 15 minutos de descanso y almuerzo de 13:40 a 14:40, de lunes a viernes. Martes y jueves el bloque 7-8 es libre, así que no se incluye.
+
+| Bloque | Inicio | Término |
+|---|---|---|
+| 1-2 | 08:15 | 09:25 |
+| 3-4 | 09:40 | 10:50 |
+| 5-6 | 11:05 | 12:15 |
+| 7-8 | 12:30 | 13:40 |
+| 9-10 | 14:40 | 15:50 |
+| 11-12 | 16:05 | 17:15 |
+| 13-14 | 17:30 | 18:40 |
+| 15-16 | 18:55 | 20:05 |
 
 ## Reglas
 
@@ -54,10 +69,10 @@ Todas las tablas tienen seguridad a nivel de fila. Los usuarios sin sesión no a
 | Función | Qué hace |
 |---|---|
 | `unirse_asignacion(codigo)` | Une al usuario a una asignación con su código y devuelve su selección. |
-| `copiar_planilla(id_planilla, nombre)` | Copia una planilla y sus bloques como planilla propia. El nombre es opcional. |
+| `copiar_planilla(id_planilla, nombre)` | Copia una planilla y sus bloques (con sus etiquetas) como planilla propia. El nombre es opcional. |
 
 ## En el repositorio
 
-- Migración: [`supabase/migrations/20261205120000_modelo_datos.sql`](https://github.com/Aepuyao/Asignacion_de_Ayudantias/blob/main/supabase/migrations/20261205120000_modelo_datos.sql)
+- Migraciones: [`supabase/migrations/`](https://github.com/Aepuyao/Asignacion_de_Ayudantias/tree/main/supabase/migrations) (modelo de datos y planilla USM)
 - Datos de ejemplo para desarrollo local: [`supabase/seed.sql`](https://github.com/Aepuyao/Asignacion_de_Ayudantias/blob/main/supabase/seed.sql)
 - Cómo aplicar la migración: sección "Base de datos" del [README](https://github.com/Aepuyao/Asignacion_de_Ayudantias#base-de-datos).
