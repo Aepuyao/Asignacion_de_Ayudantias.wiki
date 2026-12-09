@@ -20,12 +20,12 @@ El problema se modela como una red por la que "fluyen" asignaciones desde un ori
 
 ![Red de flujo del algoritmo con un ejemplo](images/red-de-flujo.svg)
 
-| Arista | Capacidad | Costo | Para qué sirve |
-|---|---|---|---|
-| Origen → selección | 1 por cada horario que la persona puede recibir | 1 el primero, 2 el segundo, 3 el tercero… | Limita el máximo por persona y penaliza la carga extra |
-| Selección → grupo de choque | 1 | 0 | Un solo horario por grupo de horarios que se solapan |
-| Grupo → horario | 1 | 0 | Solo existe si la persona marcó ese horario |
-| Horario → destino | `cant_ayudantes` | 0 | Limita los cupos del horario |
+| Arista | Capacidad | Para qué sirve |
+|---|---|---|
+| Origen → selección | 1 por cada horario que la persona puede recibir; la primera es de nivel 1, la segunda de nivel 2… | Limita el máximo por persona; los niveles reparten la carga |
+| Selección → grupo de choque | 1 | Un solo horario por grupo de horarios que se solapan |
+| Grupo → horario | 1 | Solo existe si la persona marcó ese horario |
+| Horario → destino | `cant_ayudantes` | Limita los cupos del horario |
 
 En el ejemplo del diagrama, Ana puede recibir 2 horarios y marcó los tres; Beto puede recibir 1 y solo marcó jueves P1. Jueves P1 y P2 están en el mismo bloque, así que Ana no puede quedar en ambos. La solución cubre los 3 cupos: Ana queda en lunes y jueves P2, y Beto en jueves P1.
 
@@ -37,9 +37,21 @@ Ejemplo: Ana marcó lunes y martes; Beto solo lunes. Si Ana se queda con lunes, 
 
 ## Por qué reparte la carga
 
-Entre todas las soluciones que cubren el máximo de cupos, el algoritmo elige la de **menor costo total**. Como el k-ésimo horario de una persona cuesta k, concentrar la carga es caro.
+El flujo se calcula **por niveles**:
 
-Ejemplo: 4 horarios, Ana y Beto marcaron todos y pueden recibir hasta 4.
+1. Solo se abren las aristas de nivel 1 (a lo más un horario por persona) y se calcula el flujo máximo.
+2. Se abren las de nivel 2 y se sigue aumentando **sobre el flujo que ya hay**.
+3. Y así hasta el máximo de horarios que pide alguien.
+
+Un camino de aumento sale del origen y nunca vuelve a entrar a él, así que **nadie pierde un horario que recibió en un nivel anterior**: los caminos pueden mover a una persona de un horario a otro, pero no quitarle uno. Así, el segundo horario de alguien solo se entrega cuando ya se dio el primero a todos los que podían recibirlo.
+
+Ejemplo: 4 horarios, Ana y Beto marcaron todos y pueden recibir hasta 4. En el nivel 1 cada uno recibe un horario; en el nivel 2, otro más. Resultado: Ana 2 y Beto 2, en vez de, por ejemplo, Ana 4 y Beto 0.
+
+Los niveles nunca reducen la cobertura: el último nivel abre todas las aristas y termina con un flujo máximo.
+
+### Equivalencia con un costo mínimo
+
+Este reparto es exactamente el que da un **flujo máximo de costo mínimo** donde el k-ésimo horario de una persona cuesta k:
 
 | Reparto | Costo |
 |---|---|
@@ -47,7 +59,9 @@ Ejemplo: 4 horarios, Ana y Beto marcaron todos y pueden recibir hasta 4.
 | Ana 3, Beto 1 | (1 + 2 + 3) + 1 = 7 |
 | **Ana 2, Beto 2** | (1 + 2) + (1 + 2) = **6** |
 
-El costo nunca reduce la cobertura: el algoritmo primero maximiza el flujo y el costo solo decide entre soluciones con la misma cobertura.
+La razón: los conjuntos de aristas del origen que pueden quedar llenas al mismo tiempo forman un *matroide* (un gammoide). En un matroide, el algoritmo voraz que toma los elementos de menor a mayor costo encuentra la solución de costo mínimo, y llenar por niveles es justamente ese algoritmo voraz (todas las aristas de un nivel cuestan lo mismo). Las pruebas lo comparan contra una implementación directa del costo mínimo.
+
+Cuando hay asignación completa y la suma de los máximos de todos coincide con la de los cupos, todas las aristas del origen quedan llenas: cada persona recibe exactamente su máximo. Los niveles deciden cuando no se puede cubrir todo: reparten lo que falta en vez de dejar a una persona sin nada.
 
 ## Choques de horario
 
@@ -62,7 +76,28 @@ Antes de armar la red, los horarios de cada día se agrupan: dos horarios quedan
 
 ## Cómo se calcula
 
-Se usa el método de **caminos más cortos sucesivos**: en cada paso se busca el camino más barato del origen al destino en la red residual (con Bellman-Ford, porque las aristas hacia atrás tienen costo negativo) y se envía flujo por él. Termina cuando no queda camino. Con 120 horarios y 400 ayudantes tarda menos de medio segundo.
+En cada nivel se usa el algoritmo de **Dinic**. En cada fase:
+
+1. Un BFS desde el origen numera los nodos por distancia en la red residual (la red por niveles de Dinic).
+2. Se satura esa red con caminos que solo avanzan de una distancia a la siguiente, recordando qué aristas ya se agotaron para no revisarlas de nuevo.
+3. Se repite hasta que el BFS no alcanza el destino.
+
+Como casi todas las capacidades son 1, cada nivel toma O(E·√V). El número de niveles es el máximo de horarios que pide alguien (normalmente 2 o 3).
+
+### Por qué Dinic
+
+El sistema recalcula la asignación **cada vez que un ayudante envía su disponibilidad**, para que el encargado reciba la asignación completa al final sin resolver conflictos a mano. Por eso el tiempo de cada cálculo importa.
+
+La versión anterior usaba caminos más cortos sucesivos con Bellman-Ford (flujo de costo mínimo), que busca un camino por cada cupo y recorre toda la red en cada búsqueda. Medido con planillas al azar donde la suma de máximos coincide con la de cupos:
+
+| Ayudantes / horarios | Bellman-Ford (antes) | Dinic por niveles |
+|---|---|---|
+| 100 / 48 | 41 ms | 11 ms |
+| 300 / 96 | 305 ms | 26 ms |
+| 1000 / 200 | 11,6 s | 0,1 s |
+| 3000 / 400 | no termina en minutos | 0,5 s |
+
+Dinic por niveles entrega la misma solución (misma cobertura y mismo reparto de carga), así que no se perdió nada al cambiar.
 
 El resultado es determinista: la misma entrada siempre produce la misma asignación.
 
@@ -96,4 +131,6 @@ En [`src/lib/asignacion/algoritmo.test.ts`](https://github.com/Aepuyao/Asignacio
 - Choques por mismo bloque, por solapamiento parcial y horarios consecutivos.
 - La trampa de la elección codiciosa.
 - **300 casos pequeños al azar** comparados con una búsqueda exhaustiva de todas las combinaciones: el algoritmo logra la misma cobertura y el mismo equilibrio que el óptimo.
+- **100 casos medianos al azar** (hasta 24 horarios y 27 ayudantes, algunos con grupos de choque encadenados) comparados con una implementación de referencia del flujo de costo mínimo: misma cobertura y mismo costo de carga.
 - Un volumen mayor al esperado: 120 horarios y 400 ayudantes.
+- 192 horarios y 1000 ayudantes con tantos cupos como máximos: cubre todo, cada persona recibe exactamente su máximo, y tarda menos de 1 segundo.
