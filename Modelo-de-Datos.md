@@ -90,6 +90,7 @@ Todas las tablas tienen seguridad a nivel de fila. Los usuarios sin sesión no a
 | `asignar_fuera_de_disponibilidad(id_horario, id_seleccion)` | Crea un resultado manual en un horario que la persona no marcó y quita sus horarios automáticos que chocan. Solo el encargado. |
 | `avisar_postulantes(id_asignacion, avisos, cambiar_plazo, plazo)` | Crea avisos con los bloques pedidos y, si se pide, cambia el plazo, en una sola transacción. Solo el encargado. |
 | `bajar_cupo(id_horario)` | Quita un cupo a un horario. Solo el encargado. |
+| `aplicar_plan(id_asignacion, traslados)` | Aplica un plan completo del reporte (T26): todos sus traslados (`[{desde, horario \| bloque, cupos}]`) en una sola transacción, con `traspasar_cupo` y `traspasar_a_bloque`. Los cupos a un mismo bloque quedan en un solo horario nuevo. Si algo falla (sin cupos, bloque que ya tiene horario), no se aplica nada. Solo el encargado. |
 | `sincronizar_avisos_sistema(id_asignacion, avisos)` | Interna (T24): solo la llama `guardar_en_linea`. Deja vigentes exactamente los avisos del sistema dados (`[{s, bloques}]`), sin tocar los del encargado: crea, actualiza (vuelve a quedar sin leer si cambian los bloques) o retira. A cada persona le deja solo los bloques que podría tomar (con un horario con cupos del que no la sacaron) y que no marcó. Bajo el umbral del 70% o sin cupos por cubrir, los retira todos. |
 
 ## En el repositorio

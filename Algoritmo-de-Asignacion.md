@@ -190,6 +190,18 @@ Se entregan hasta 3 planes por tipo, **distintos en sus destinos**: cada plan pe
 
 Cada plan trae sus **traslados** (qué cupo pasa de qué horario a cuál) y sus **movimientos** (quién deja qué horario y cuál recibe, o quién recibe uno más).
 
+### Reporte y aplicar un plan (T26)
+
+En la pestaña Resultados, el encargado genera el reporte a pedido ("Generar reporte"). Tiene tres secciones:
+
+1. **Diagnóstico:** los horarios sin cubrir, con cuántos faltan y por qué, y los ayudantes con menos ayudantías que su máximo (primero quienes no tienen ninguna, indicando si no han marcado disponibilidad).
+2. **Planes con horarios predefinidos:** hasta 3 planes distintos que trasladan cupos entre horarios del encargado.
+3. **Planes con horarios propuestos por los ayudantes:** hasta 3 planes con solo bloques propuestos y hasta 3 mixtos, en grupos separados.
+
+Cada plan muestra sus traslados, quiénes se mueven y la cobertura que logra; si es parcial, cuántos cupos quedan sin cubrir. El reporte también dice cuántos avisos del sistema hay vigentes. Si la asignación está completa, lo indica y no trae planes.
+
+"Aplicar este plan" llama a `aplicar_plan`, que hace todos los traslados en una sola transacción con `traspasar_cupo` y `traspasar_a_bloque` (los cupos que van a un mismo bloque quedan en un solo horario nuevo). Después se recalcula la asignación en línea, que hace los movimientos de personas: como el plan ya es un flujo válido en que nadie pierde, el recálculo logra al menos su cobertura. Ya no se proponen asignar fuera de disponibilidad, bajar cupos ni avisar a mano: los avisos son automáticos (T24) y los ajustes manuales siguen en "Ajustar".
+
 ## Uso
 
 ```ts
@@ -285,6 +297,7 @@ En [`src/lib/asignacion/planes.test.ts`](https://github.com/Aepuyao/Asignacion_d
 - Cada plan se aplica y se verifica que el total de cupos no cambia, que nadie pierde ayudantías ni queda fuera de su disponibilidad o con choques, que se respetan los cupos y la cobertura informada, y que cada tipo usa solo sus destinos.
 - **300 casos chicos al azar** comparados con una búsqueda exhaustiva: cada tipo logra la mejor cobertura posible, y no trae planes si no puede mejorarla. Durante el desarrollo se probaron 15.000 casos con otras semillas, sin diferencias.
 - Casos puntuales: traslado a un horario, a un bloque con movimiento en cadena, mixto, sin mixto posible, planes distintos, plan parcial, fijas y quien llegó primero.
+- Cada plan de los 300 casos se aplica como lo hace la base de datos y se recalcula en línea: se logra exactamente la cobertura que promete.
 - Con 1000 postulantes, los tres tipos en menos de 1 segundo (medido: unos 400 ms).
 
 En [`src/lib/asignacion/en-linea.test.ts`](https://github.com/Aepuyao/Asignacion_de_Ayudantias/blob/main/src/lib/asignacion/en-linea.test.ts), para lo que ve el postulante: lectura de `entrada_en_linea`, "X de Y" con ajustes manuales, bloques sugeridos y con falta, y el cálculo completo con 1000 postulantes en menos de 1 segundo.
