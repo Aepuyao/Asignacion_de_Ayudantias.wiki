@@ -163,7 +163,7 @@ Cuando ya se registró buena parte de los ayudantes y quedan cupos sin cubrir, e
 
 A cada persona se le piden los bloques con horarios que no marcó y que, si marca **cualquiera** de ellos, cubren un cupo más sin que nadie pierda ayudantías: por sí misma o cediendo su lugar a otra, en cadena. Se calcula con la red residual de la asignación actual: todo camino de aumento termina en un horario con cupos libres, así que basta con ver si desde el bloque se llega al destino y si a la persona se llega desde el origen (dos búsquedas para todos). Si el bloque choca con algo que la persona ya marcó, se prueba en la red con aristas temporales. No se piden horarios de los que el encargado sacó a la persona.
 
-Tras cada recálculo en línea, la aplicación envía los avisos a `sincronizar_avisos_sistema`, que deja a lo más uno vigente por persona: lo actualiza si cambian los bloques pedidos y lo retira cuando ya no hace falta (cupo cubierto o bloques ya marcados). Los avisos del encargado no se tocan. La base de datos vuelve a revisar el umbral y que falten cupos.
+En cada recálculo en línea, los avisos se guardan junto con el resultado en `guardar_en_linea`, en la misma transacción y con la misma versión: un cálculo con datos viejos no pisa los avisos de uno más nuevo, y nadie puede cambiarlos sin guardar un resultado válido. Queda a lo más un aviso vigente por persona: se actualiza si cambian los bloques pedidos y se retira cuando ya no hace falta (cupo cubierto o bloques ya marcados). Los avisos del encargado no se tocan. La base de datos vuelve a revisar el umbral, que falten cupos y que la persona pueda tomar un horario en cada bloque pedido.
 
 ## Planes completos (T25)
 
