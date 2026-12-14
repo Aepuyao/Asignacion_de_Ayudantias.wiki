@@ -81,10 +81,15 @@ Todas las tablas tienen seguridad a nivel de fila. Los usuarios sin sesión no a
 | `copiar_planilla(id_planilla, nombre)` | Copia una planilla y sus bloques (con sus etiquetas) como planilla propia. El nombre es opcional. |
 | `marcar_bloques(id_asignacion, bloques, marcar)` | Marca o desmarca bloques en la disponibilidad del usuario, tengan horario o no, y registra la fecha del cambio. |
 | `resumen_bloques(id_asignacion)` | Cupos y cantidad de postulantes por bloque, sin revelar quiénes son. |
-| `guardar_asignacion(id_asignacion, resultados)` | Reemplaza los resultados automáticos, mantiene los manuales y registra la fecha de generación. Solo el encargado. |
+| `guardar_asignacion(id_asignacion, resultados)` | Reemplaza los resultados automáticos desde cero, mantiene los manuales y registra la fecha de generación. Solo el encargado. Desde T23 la aplicación ya no la usa: generar recalcula en línea. |
 | `agregar_ayudante(id_horario, id_seleccion)` / `quitar_ayudante(…)` | Ajustes manuales del encargado; quitar deja una fila en `exclusion`. |
 | `entrada_en_linea(id_asignacion)` | Datos para el algoritmo en línea (solo ids, sin nombres): horarios, disponibilidad sin exclusiones, resultados manuales y automáticos, la versión, la selección de quien llama y sus exclusiones. Participantes y encargado. |
 | `guardar_en_linea(id_asignacion, version, resultados)` | Reemplaza los resultados automáticos si la versión no cambió (si cambió, devuelve `false` y se recalcula). Rechaza resultados fuera de la disponibilidad o de las exclusiones, sobre cupos o máximos, con choques, o en que alguien distinto de quien llama pierda ayudantías. Participantes y encargado. |
+| `traspasar_cupo(desde, hacia)` | Pasa un cupo de un horario a otro de la misma asignación. Solo el encargado. |
+| `traspasar_a_bloque(desde, id_bloque)` | Crea un horario de un cupo en un bloque sin horario y resta uno al original; quienes marcaron el bloque quedan disponibles. Solo el encargado. |
+| `asignar_fuera_de_disponibilidad(id_horario, id_seleccion)` | Crea un resultado manual en un horario que la persona no marcó y quita sus horarios automáticos que chocan. Solo el encargado. |
+| `avisar_postulantes(id_asignacion, avisos, cambiar_plazo, plazo)` | Crea avisos con los bloques pedidos y, si se pide, cambia el plazo, en una sola transacción. Solo el encargado. |
+| `bajar_cupo(id_horario)` | Quita un cupo a un horario. Solo el encargado. |
 
 ## En el repositorio
 

@@ -149,6 +149,14 @@ Cada propuesta trae sus **movimientos**: quién pasa de qué horario a cuál. Po
 
 Si un bloque propuesto choca con horarios de dos grupos de choque distintos de una persona, esa persona no se considera para ese bloque: no se puede representar sin rehacer los grupos. Es una omisión conservadora que solo puede ocurrir en planillas con bloques solapados.
 
+### Cómo se aplican (T23)
+
+En la pestaña Resultados, el encargado ve una tarjeta por horario sin cubrir con un diagnóstico (cuántas personas lo marcaron y cuántas ya están ahí) y las propuestas en el orden de `proponerSoluciones`, con sus movimientos y la cobertura que dejarían. Las propuestas de asignar fuera de disponibilidad no devuelven a nadie a un horario del que el encargado lo sacó.
+
+Cada propuesta se aplica con una función de la base de datos, atómica y solo para el encargado (`traspasar_cupo`, `traspasar_a_bloque`, `asignar_fuera_de_disponibilidad`, `avisar_postulantes`, `bajar_cupo`). La función solo cambia cupos, horarios, resultados manuales o avisos; los movimientos en cadena los hace el recálculo en línea que viene después, y el reporte se vuelve a armar.
+
+Generar la asignación también recalcula en línea a partir de la actual (nadie pierde lo que tenía) y registra la fecha; desde ese momento los participantes ven sus horarios.
+
 ## Uso
 
 ```ts
@@ -213,3 +221,5 @@ En [`src/lib/asignacion/incremental.test.ts`](https://github.com/Aepuyao/Asignac
 - Con 1000 postulantes: la asignación incremental tarda menos de 100 ms y las propuestas menos de 1 segundo (medido: unos 20–70 ms y 250 ms con 57 horarios sin cubrir).
 
 En [`src/lib/asignacion/en-linea.test.ts`](https://github.com/Aepuyao/Asignacion_de_Ayudantias/blob/main/src/lib/asignacion/en-linea.test.ts), para lo que ve el postulante: lectura de `entrada_en_linea`, "X de Y" con ajustes manuales, bloques sugeridos y con falta, y el cálculo completo con 1000 postulantes en menos de 1 segundo.
+
+En [`src/lib/asignacion/reporte.test.ts`](https://github.com/Aepuyao/Asignacion_de_Ayudantias/blob/main/src/lib/asignacion/reporte.test.ts) y [`src/lib/propuestas/vista.test.ts`](https://github.com/Aepuyao/Asignacion_de_Ayudantias/blob/main/src/lib/propuestas/vista.test.ts), para el reporte: diagnóstico, exclusiones, bloques propuestos, asignación completa y la redacción de cada tipo de propuesta.
