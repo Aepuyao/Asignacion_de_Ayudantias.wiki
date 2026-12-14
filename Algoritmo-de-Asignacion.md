@@ -157,6 +157,31 @@ Cada propuesta se aplica con una función de la base de datos, atómica y solo p
 
 Generar la asignación también recalcula en línea a partir de la actual (nadie pierde lo que tenía) y registra la fecha; desde ese momento los participantes ven sus horarios.
 
+## Planes completos (T25)
+
+Las propuestas cubren de a un cupo. Un **plan** traslada a la vez todos los cupos sin cubrir que se pueda y deja la mayor cobertura posible, sin que nadie pierda ayudantías ni quede fuera de su disponibilidad. El total de cupos no cambia: cada cupo agregado sale de un horario donde sobra. Hay tres tipos:
+
+| Tipo | Destinos de los cupos trasladados |
+|---|---|
+| **Predefinidos** | Horarios que definió el encargado |
+| **Propuestos** | Bloques sin horario que marcaron postulantes (se crean horarios nuevos) |
+| **Mixtos** | Al menos un horario predefinido y al menos un bloque propuesto |
+
+Se resuelve con un flujo de costo mínimo sobre la asignación actual:
+
+```
+origen ─▶ selección ─▶ grupo ─▶ punto ─▶ destino ─▶ sumidero
+                                  └──▶ reubicar ──┘
+```
+
+Un punto es un horario o un bloque propuesto. Del horario al destino caben sus cupos libres; a "reubicar" llegan los cupos que el plan agrega a cada punto (sin límite), y del destino al sumidero caben los cupos totales, así que por cada cupo agregado sobra uno en otro horario. La asignación actual es el flujo inicial y queda **congelada** en las aristas del origen: lo que cada persona ya tiene no se puede quitar. El costo ordena, en este orden: repartir la carga, trasladar pocos cupos, trasladarlos cerca de los horarios sin cubrir y mover a pocas personas.
+
+Los **mixtos** necesitan un cupo trasladado de cada clase. Se prueba cada horario como destino, del más barato al más caro (hasta 12): primero se llena ese horario y se le fuerza un cupo de más, después se fuerza un cupo a algún bloque, y ambos quedan fijos. Forzar un cupo es aumentar el flujo por esa arista o, si ya es máximo, redirigirlo por un ciclo que la contiene sin cambiar el total.
+
+Se entregan hasta 3 planes por tipo, **distintos en sus destinos**: cada plan penaliza los destinos que usaron los anteriores. Si ningún plan cubre todo, se entrega el mejor parcial con los cupos que **faltan**. Un tipo que no puede mejorar la cobertura no trae planes.
+
+Cada plan trae sus **traslados** (qué cupo pasa de qué horario a cuál) y sus **movimientos** (quién deja qué horario y cuál recibe, o quién recibe uno más).
+
 ## Uso
 
 ```ts
@@ -194,6 +219,16 @@ proponerSoluciones(entrada, { bloquesPropuestos, limite: 5 });
 // → [{ idHorario, faltan, propuestas: [{ tipo: "traspasar", hacia, movimientos, cobertura }, …] }]
 ```
 
+Para los planes completos:
+
+```ts
+import { planesCompletos } from "@/lib/asignacion/planes";
+
+planesCompletos(entrada, { bloquesPropuestos, tipos: ["predefinidos", "propuestos", "mixtos"], cantidad: 3 });
+// → [{ tipo, traslados: [{ desde, hacia, cupos }], movimientos: [{ idSeleccion, desde, hacia }], cobertura, faltan }, …]
+// hacia es { idHorario } o { idBloque }; desde null en un movimiento = recibe una ayudantía más
+```
+
 `excluidos` (opcional) son los horarios de los que el encargado sacó a la persona: no se le sugieren. `bloquesPropuestos` son los bloques sin horario de `seleccion_bloque`, con quiénes los marcaron. Para agrupar horarios en bloques se usa `idBloque` de cada horario (si falta, el día y la hora de inicio).
 
 Los nombres siguen el [[Modelo de Datos|Modelo-de-Datos]]: `horario.cant_ayudantes`, `seleccion.cant_ayudantias` y `seleccion_horario` como lista de horarios marcados. Las horas se aceptan con o sin segundos, como las entrega Postgres. Los horarios desconocidos o repetidos en una selección se ignoran; los ids repetidos y las horas inválidas producen un error.
@@ -219,6 +254,13 @@ En [`src/lib/asignacion/incremental.test.ts`](https://github.com/Aepuyao/Asignac
 - Casos puntuales: movimientos en cadena, choques con lo que la persona ya tiene, bloques que chocan con dos grupos, orden y límite.
 - Bloques que ayudan sin sugerir horarios excluidos por el encargado.
 - Con 1000 postulantes: la asignación incremental tarda menos de 100 ms y las propuestas menos de 1 segundo (medido: unos 20–70 ms y 250 ms con 57 horarios sin cubrir).
+
+En [`src/lib/asignacion/planes.test.ts`](https://github.com/Aepuyao/Asignacion_de_Ayudantias/blob/main/src/lib/asignacion/planes.test.ts), para los planes completos:
+
+- Cada plan se aplica y se verifica que el total de cupos no cambia, que nadie pierde ayudantías ni queda fuera de su disponibilidad o con choques, que se respetan los cupos y la cobertura informada, y que cada tipo usa solo sus destinos.
+- **300 casos chicos al azar** comparados con una búsqueda exhaustiva: cada tipo logra la mejor cobertura posible, y no trae planes si no puede mejorarla. Durante el desarrollo se probaron 15.000 casos con otras semillas, sin diferencias.
+- Casos puntuales: traslado a un horario, a un bloque con movimiento en cadena, mixto, sin mixto posible, planes distintos, plan parcial, fijas y quien llegó primero.
+- Con 1000 postulantes, los tres tipos en menos de 1 segundo (medido: unos 400 ms).
 
 En [`src/lib/asignacion/en-linea.test.ts`](https://github.com/Aepuyao/Asignacion_de_Ayudantias/blob/main/src/lib/asignacion/en-linea.test.ts), para lo que ve el postulante: lectura de `entrada_en_linea`, "X de Y" con ajustes manuales, bloques sugeridos y con falta, y el cálculo completo con 1000 postulantes en menos de 1 segundo.
 
