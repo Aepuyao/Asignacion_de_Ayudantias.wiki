@@ -83,3 +83,7 @@ Las tomamos el 6 de diciembre de 2026 al revisar el prototipo.
 | 4 | Después de generar, el participante **puede seguir cambiando** su disponibilidad. Ve un aviso, y el encargado ve que hubo cambios y decide si vuelve a generar. | No bloquear a nadie; el encargado mantiene el control. | T09, T11, T14 |
 | 5 | **Volver a generar mantiene los ajustes manuales** del encargado: solo se recalculan los resultados con origen `automatica`, y el algoritmo recibe los manuales como fijos. | No perder trabajo hecho a mano. | T13, T15 |
 | 6 | La planilla USM va de lunes a viernes, sin sábado. | Así es el horario de la universidad. | T05 |
+| 7 | El postulante ve **"Te podemos asignar X de Y ayudantías"**, pero no en qué horarios. | La asignación en línea todavía puede moverlo de horario; mostrarlos crearía expectativas. | T21 |
+| 8 | Si X < Y, se destacan **en verde los bloques que le darían una más**; en amarillo, los que necesitan ayudantes. Los bloques ya cubiertos se ven normales y las celdas no muestran cuántos postulantes hay. | Guiar sin desincentivar: marcar más bloques siempre ayuda a armar la asignación. | T21 |
+| 9 | Los **bloques sin horario se pueden marcar** (borde punteado, "Podría hacer ayudantía aquí si se necesita"). | Le da al encargado alternativas cuando falta gente. | T21, T22 |
+| 10 | Los **avisos del encargado** aparecen en un panel con contador de nuevos; al abrir uno se destacan con contorno los bloques que pide y queda leído. El plazo se muestra en el encabezado. | Aviso, no bloqueo. | T21 |

@@ -11,7 +11,7 @@ Cada flecha va de una clave foránea a la tabla que referencia (muchos → uno).
 | `usuario` | Perfil de cada cuenta de Supabase Auth. Se crea solo al registrarse. |
 | `planilla` | Conjunto de bloques horarios. Sin dueño (`id_usuario` nulo) es predefinida y de solo lectura, como la de la USM. |
 | `bloque` | Un bloque de una planilla: día (1 = lunes … 7 = domingo), hora de inicio y de término, y una `etiqueta` opcional con su nombre, como "1-2". |
-| `asignacion` | Proceso de asignación creado por un encargado sobre una planilla. Tiene un `codigo` único de 8 caracteres para unirse, `generada_en` (última vez que se generó) y un `plazo` opcional para registrar disponibilidad. |
+| `asignacion` | Proceso de asignación creado por un encargado sobre una planilla. Tiene un `codigo` único de 8 caracteres para unirse, `generada_en` (última vez que se generó), un `plazo` opcional para registrar disponibilidad y `version_resultados`, que sube con cada cambio en `resultado` para guardar la asignación en línea sin pisar un cálculo de otra persona. |
 | `horario` | Horario de ayudantía: un bloque de la planilla y cuántos ayudantes necesita (`cant_ayudantes`). La `etiqueta` opcional distingue horarios en el mismo bloque. Puede tener 0 cupos si su cupo se traspasó a otro horario. |
 | `seleccion` | Participación de un usuario en una asignación. `cant_ayudantias` es el máximo de horarios que puede recibir; `disponibilidad_en`, la última vez que cambió su disponibilidad. |
 | `seleccion_bloque` | Bloques que marcó el participante, **tengan horario o no**. Es la fuente de verdad de la disponibilidad: un bloque sin horario indica que la persona podría hacer ayudantía ahí si se necesita. |
@@ -45,6 +45,7 @@ La base de datos trae la planilla predefinida **USM** (id `00000000-0000-4000-80
 6. **Sin choques:** nadie recibe dos horarios en el mismo bloque.
 7. **Disponibilidad por bloque:** el participante marca bloques con `marcar_bloques`, que escribe en `seleccion_bloque` y, para los bloques con horarios, en `seleccion_horario`. Ninguna de las dos se escribe directamente desde la aplicación. Si el encargado crea un horario en un bloque, quienes ya lo habían marcado quedan disponibles para él, aunque antes no hubiera horarios ahí.
 8. **Plazo informativo:** `asignacion.plazo` se muestra a los participantes, pero no les impide seguir cambiando su disponibilidad.
+9. **Asignación en línea:** cada cambio de disponibilidad, de horarios, de máximos o ajuste manual recalcula la asignación automática a partir de la anterior y la guarda con `guardar_en_linea`. Nadie pierde ayudantías salvo quien desmarcó.
 
 ## Cómo lo usa el algoritmo
 
@@ -82,6 +83,8 @@ Todas las tablas tienen seguridad a nivel de fila. Los usuarios sin sesión no a
 | `resumen_bloques(id_asignacion)` | Cupos y cantidad de postulantes por bloque, sin revelar quiénes son. |
 | `guardar_asignacion(id_asignacion, resultados)` | Reemplaza los resultados automáticos, mantiene los manuales y registra la fecha de generación. Solo el encargado. |
 | `agregar_ayudante(id_horario, id_seleccion)` / `quitar_ayudante(…)` | Ajustes manuales del encargado; quitar deja una fila en `exclusion`. |
+| `entrada_en_linea(id_asignacion)` | Datos para el algoritmo en línea (solo ids, sin nombres): horarios, disponibilidad sin exclusiones, resultados manuales y automáticos, la versión, la selección de quien llama y sus exclusiones. Participantes y encargado. |
+| `guardar_en_linea(id_asignacion, version, resultados)` | Reemplaza los resultados automáticos si la versión no cambió (si cambió, devuelve `false` y se recalcula). Rechaza resultados fuera de la disponibilidad o de las exclusiones, sobre cupos o máximos, con choques, o en que alguien distinto de quien llama pierda ayudantías. Participantes y encargado. |
 
 ## En el repositorio
 

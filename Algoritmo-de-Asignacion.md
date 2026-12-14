@@ -117,6 +117,18 @@ Antes de calcular se descartan las asignaciones anteriores que ya no son válida
 
 El costo de esta regla es que favorece a quien llega primero. Cuando todo se puede cubrir da lo mismo, porque cada persona recibe exactamente su máximo.
 
+### Cómo se guarda (T21)
+
+El participante no puede leer la disponibilidad de los demás ni escribir resultados, así que la aplicación lo hace con dos funciones de la base de datos:
+
+1. `entrada_en_linea` entrega los datos (solo ids) y la `version_resultados` actual.
+2. La aplicación calcula con `asignarIncremental`, partiendo de los resultados automáticos guardados.
+3. `guardar_en_linea` guarda si la versión sigue igual. Si otra persona guardó entremedio, devuelve `false` y se repite desde el paso 1 (hasta 4 veces).
+
+Como cualquier participante puede llamar a `guardar_en_linea`, la base de datos revisa el resultado: dentro de la disponibilidad y sin exclusiones, sin pasar cupos ni máximos, sin choques, y sin que nadie (salvo quien llama, que pudo desmarcar) quede con menos ayudantías válidas que antes. Se recalcula al marcar o desmarcar bloques, al crear, editar o borrar horarios, al cambiar un máximo y tras cada ajuste manual.
+
+Con el mismo cálculo, el postulante ve **"Te podemos asignar X de Y ayudantías"** sin que se le muestren horarios, que todavía pueden cambiar. Si X < Y, se le destacan los bloques de `bloquesQueAyudan`; también se destacan los bloques que aún necesitan ayudantes.
+
 ## Bloques que le convienen al postulante
 
 Si a una persona no se le pueden asignar todas sus ayudantías, el sistema le muestra los bloques que, si los marca, le darían una más. Para cada bloque que no marcó, se agregan sus aristas a la red y se busca un camino en la red residual **desde la persona** (sin pasar por el origen) hasta el destino. Ese camino le da una ayudantía más sin quitarle ninguna a nadie, y ya considera los choques y los movimientos en cadena (otra persona que se cambia de horario para dejarle el suyo).
@@ -169,12 +181,12 @@ import {
 const entrada = { horarios, selecciones, fijas, previas }; // previas: la asignación automática actual
 
 asignarIncremental(entrada);          // mismo formato que asignar; nadie pierde ayudantías respecto de previas
-bloquesQueAyudan(entrada, idSeleccion); // → ["id_bloque", …], ordenados por día y hora
+bloquesQueAyudan(entrada, idSeleccion, excluidos); // → ["id_bloque", …], ordenados por día y hora
 proponerSoluciones(entrada, { bloquesPropuestos, limite: 5 });
 // → [{ idHorario, faltan, propuestas: [{ tipo: "traspasar", hacia, movimientos, cobertura }, …] }]
 ```
 
-`bloquesPropuestos` son los bloques sin horario de `seleccion_bloque`, con quiénes los marcaron. Para agrupar horarios en bloques se usa `idBloque` de cada horario (si falta, el día y la hora de inicio).
+`excluidos` (opcional) son los horarios de los que el encargado sacó a la persona: no se le sugieren. `bloquesPropuestos` son los bloques sin horario de `seleccion_bloque`, con quiénes los marcaron. Para agrupar horarios en bloques se usa `idBloque` de cada horario (si falta, el día y la hora de inicio).
 
 Los nombres siguen el [[Modelo de Datos|Modelo-de-Datos]]: `horario.cant_ayudantes`, `seleccion.cant_ayudantias` y `seleccion_horario` como lista de horarios marcados. Las horas se aceptan con o sin segundos, como las entrega Postgres. Los horarios desconocidos o repetidos en una selección se ignoran; los ids repetidos y las horas inválidas producen un error.
 
@@ -197,4 +209,7 @@ En [`src/lib/asignacion/incremental.test.ts`](https://github.com/Aepuyao/Asignac
 - **300 casos chicos al azar** de bloques que ayudan, comparados con una búsqueda exhaustiva de todas las asignaciones en que la persona recibe una más y nadie recibe menos.
 - **300 casos chicos al azar** de propuestas: cada propuesta se aplica y se verifica que la cobertura suba en 1 sin que nadie pierda, y se compara con recalcular el máximo para cada traspaso, bloque, persona y aviso posible: no sobra ni falta ninguna.
 - Casos puntuales: movimientos en cadena, choques con lo que la persona ya tiene, bloques que chocan con dos grupos, orden y límite.
+- Bloques que ayudan sin sugerir horarios excluidos por el encargado.
 - Con 1000 postulantes: la asignación incremental tarda menos de 100 ms y las propuestas menos de 1 segundo (medido: unos 20–70 ms y 250 ms con 57 horarios sin cubrir).
+
+En [`src/lib/asignacion/en-linea.test.ts`](https://github.com/Aepuyao/Asignacion_de_Ayudantias/blob/main/src/lib/asignacion/en-linea.test.ts), para lo que ve el postulante: lectura de `entrada_en_linea`, "X de Y" con ajustes manuales, bloques sugeridos y con falta, y el cálculo completo con 1000 postulantes en menos de 1 segundo.
