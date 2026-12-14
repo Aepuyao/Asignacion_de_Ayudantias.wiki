@@ -14,6 +14,12 @@ Siempre respeta estas reglas:
 - Nadie recibe más horarios que su máximo.
 - Nadie recibe dos horarios que se solapen.
 
+Además, como la asignación se arma **en línea** mientras los postulantes registran su disponibilidad, el mismo módulo:
+
+- Recalcula de forma **incremental**: quien ya tenía ayudantías no las pierde cuando llega otra persona (gana quien llega primero).
+- Le dice a cada postulante **qué bloques le convendría marcar** si su disponibilidad no alcanza.
+- Si quedan cupos sin cubrir, le entrega al encargado **propuestas verificadas** para completarlos.
+
 ## La idea: una red de flujo
 
 El problema se modela como una red por la que "fluyen" asignaciones desde un origen hasta un destino. Cada unidad de flujo que llega al destino es un ayudante asignado a un horario.
@@ -101,6 +107,36 @@ Dinic por niveles entrega la misma solución (misma cobertura y mismo reparto de
 
 El resultado es determinista: la misma entrada siempre produce la misma asignación.
 
+## Asignación en línea
+
+Cada vez que un postulante cambia su disponibilidad se vuelve a calcular, pero **no desde cero**: la asignación anterior entra como flujo inicial y Dinic por niveles solo la aumenta. Como un camino de aumento nunca le quita flujo a una arista del origen, **nadie recibe menos ayudantías que antes**: a lo más se le cambia de horario, siempre dentro de lo que marcó. La cobertura sigue siendo máxima.
+
+Recalcular desde cero podría sacar a alguien que ya tenía su lugar: si Ana tiene lunes 8:15 y llega Nico, que solo puede el lunes 8:15, la cobertura es la misma con cualquiera de los dos. El cálculo incremental mantiene a Ana.
+
+Antes de calcular se descartan las asignaciones anteriores que ya no son válidas: la persona desmarcó el horario, el horario bajó sus cupos, chocan con un ajuste manual o pasan el máximo de la persona.
+
+El costo de esta regla es que favorece a quien llega primero. Cuando todo se puede cubrir da lo mismo, porque cada persona recibe exactamente su máximo.
+
+## Bloques que le convienen al postulante
+
+Si a una persona no se le pueden asignar todas sus ayudantías, el sistema le muestra los bloques que, si los marca, le darían una más. Para cada bloque que no marcó, se agregan sus aristas a la red y se busca un camino en la red residual **desde la persona** (sin pasar por el origen) hasta el destino. Ese camino le da una ayudantía más sin quitarle ninguna a nadie, y ya considera los choques y los movimientos en cadena (otra persona que se cambia de horario para dejarle el suyo).
+
+## Propuestas para completar la asignación
+
+Para cada horario con cupos sin cubrir, el encargado recibe propuestas que cubren **un cupo más**. Todas se calculan sobre la red residual del flujo máximo, así que son exactas: aplicada cualquiera de ellas, la cobertura sube en 1 y nadie pierde ayudantías. Se resuelve de a un cupo: tras aplicar una, se recalcula.
+
+| Propuesta | Cuándo sirve | Cómo se calcula |
+|---|---|---|
+| **Traspasar el cupo** a otro horario del encargado | Al horario de destino se llega desde el origen en la red residual: alguien con capacidad libre puede tomarlo, directamente o en cadena | Un BFS desde el origen sirve para todos los horarios sin cubrir |
+| **Traspasar el cupo a un bloque propuesto** (un bloque sin horario que marcaron postulantes) | Agregando un horario de un cupo en ese bloque, conectado a quienes lo marcaron, hay un camino de aumento | Una búsqueda por bloque, con aristas temporales |
+| **Asignar fuera de disponibilidad** | A la persona se llega desde el origen: tiene capacidad libre o puede ceder su lugar a otra | Si la persona ya marcó algo que choca con el horario, se prueba en la red con aristas temporales |
+| **Avisar y dar más plazo** | Personas a las que se llega desde el origen y bloques desde los que se llega al horario sin cubrir | Un BFS inverso por horario sin cubrir |
+| **Bajar el cupo** | Siempre | La asignación queda completa en el papel |
+
+Cada propuesta trae sus **movimientos**: quién pasa de qué horario a cuál. Por ejemplo, "Caro toma Lun 8:15; Ana pasa de Lun 8:15 a Vie 17:00 (fuera de su disponibilidad)". Dentro de cada tipo se ordenan por menos movimientos y, los traspasos, por cercanía al horario original (mismo día primero, luego la diferencia de hora). Por defecto se entregan las 5 mejores de cada tipo.
+
+Si un bloque propuesto choca con horarios de dos grupos de choque distintos de una persona, esa persona no se considera para ese bloque: no se puede representar sin rehacer los grupos. Es una omisión conservadora que solo puede ocurrir en planillas con bloques solapados.
+
 ## Uso
 
 ```ts
@@ -121,6 +157,25 @@ const resultado = asignar(
 // resultado.sinCubrir    → [{ idHorario, faltan }]
 ```
 
+Para la asignación en línea y las propuestas:
+
+```ts
+import {
+  asignarIncremental,
+  bloquesQueAyudan,
+  proponerSoluciones,
+} from "@/lib/asignacion/algoritmo";
+
+const entrada = { horarios, selecciones, fijas, previas }; // previas: la asignación automática actual
+
+asignarIncremental(entrada);          // mismo formato que asignar; nadie pierde ayudantías respecto de previas
+bloquesQueAyudan(entrada, idSeleccion); // → ["id_bloque", …], ordenados por día y hora
+proponerSoluciones(entrada, { bloquesPropuestos, limite: 5 });
+// → [{ idHorario, faltan, propuestas: [{ tipo: "traspasar", hacia, movimientos, cobertura }, …] }]
+```
+
+`bloquesPropuestos` son los bloques sin horario de `seleccion_bloque`, con quiénes los marcaron. Para agrupar horarios en bloques se usa `idBloque` de cada horario (si falta, el día y la hora de inicio).
+
 Los nombres siguen el [[Modelo de Datos|Modelo-de-Datos]]: `horario.cant_ayudantes`, `seleccion.cant_ayudantias` y `seleccion_horario` como lista de horarios marcados. Las horas se aceptan con o sin segundos, como las entrega Postgres. Los horarios desconocidos o repetidos en una selección se ignoran; los ids repetidos y las horas inválidas producen un error.
 
 ## Pruebas
@@ -134,3 +189,12 @@ En [`src/lib/asignacion/algoritmo.test.ts`](https://github.com/Aepuyao/Asignacio
 - **100 casos medianos al azar** (hasta 24 horarios y 27 ayudantes, algunos con grupos de choque encadenados) comparados con una implementación de referencia del flujo de costo mínimo: misma cobertura y mismo costo de carga.
 - Un volumen mayor al esperado: 120 horarios y 400 ayudantes.
 - 192 horarios y 1000 ayudantes con tantos cupos como máximos: cubre todo, cada persona recibe exactamente su máximo, y tarda menos de 1 segundo.
+
+En [`src/lib/asignacion/incremental.test.ts`](https://github.com/Aepuyao/Asignacion_de_Ayudantias/blob/main/src/lib/asignacion/incremental.test.ts), para la asignación en línea y las propuestas:
+
+- **Asignación en línea simulada** en 60 casos de 40 postulantes que llegan de a poco: en cada paso nadie pierde ayudantías y la cobertura es la máxima.
+- Previas que ya no son válidas (desmarcadas, horario lleno, choques, sobre el máximo, ids desconocidos).
+- **300 casos chicos al azar** de bloques que ayudan, comparados con una búsqueda exhaustiva de todas las asignaciones en que la persona recibe una más y nadie recibe menos.
+- **300 casos chicos al azar** de propuestas: cada propuesta se aplica y se verifica que la cobertura suba en 1 sin que nadie pierda, y se compara con recalcular el máximo para cada traspaso, bloque, persona y aviso posible: no sobra ni falta ninguna.
+- Casos puntuales: movimientos en cadena, choques con lo que la persona ya tiene, bloques que chocan con dos grupos, orden y límite.
+- Con 1000 postulantes: la asignación incremental tarda menos de 100 ms y las propuestas menos de 1 segundo (medido: unos 20–70 ms y 250 ms con 57 horarios sin cubrir).
