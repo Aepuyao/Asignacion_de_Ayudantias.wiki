@@ -18,7 +18,7 @@ Cada flecha va de una clave foránea a la tabla que referencia (muchos → uno).
 | `seleccion_horario` | Horarios en que el participante puede hacer ayudantía. Se deriva de `seleccion_bloque` para los bloques que tienen horarios; es lo que lee el algoritmo. |
 | `resultado` | Horarios en que quedó cada selección. `origen` indica si lo asignó el algoritmo (`automatica`) o el encargado (`manual`). |
 | `exclusion` | Quitas manuales del encargado: esa persona no vuelve a ese horario al generar de nuevo. |
-| `aviso` | Pedido del encargado a un participante para que marque bloques concretos (`bloques`). `leido_en` queda nulo hasta que la persona lo abre. |
+| `aviso` | Pedido a un participante para que marque bloques concretos (`bloques`). `origen` dice si lo pidió el `encargado` o el `sistema` (T24, para completar la asignación); cada persona tiene a lo más un aviso del sistema. `leido_en` queda nulo hasta que la persona lo abre. |
 
 ## Planilla USM
 
@@ -70,7 +70,7 @@ Todas las tablas tienen seguridad a nivel de fila. Los usuarios sin sesión no a
 | `seleccion_horario` | Lectura | Lectura de la suya; la cambia con `marcar_bloques` |
 | `resultado` | Gestiona | Lectura |
 | `exclusion` | Gestiona | Sin acceso |
-| `aviso` | Crea, lee y borra | Lectura de los suyos; los marca como leídos |
+| `aviso` | Crea (solo con origen `encargado`), lee y borra | Lectura de los suyos; los marca como leídos |
 | `usuario` | Ve a sus participantes | Ve al encargado; edita su nombre |
 
 ## Funciones para la aplicación
@@ -83,13 +83,14 @@ Todas las tablas tienen seguridad a nivel de fila. Los usuarios sin sesión no a
 | `resumen_bloques(id_asignacion)` | Cupos y cantidad de postulantes por bloque, sin revelar quiénes son. |
 | `guardar_asignacion(id_asignacion, resultados)` | Reemplaza los resultados automáticos desde cero, mantiene los manuales y registra la fecha de generación. Solo el encargado. Desde T23 la aplicación ya no la usa: generar recalcula en línea. |
 | `agregar_ayudante(id_horario, id_seleccion)` / `quitar_ayudante(…)` | Ajustes manuales del encargado; quitar deja una fila en `exclusion`. |
-| `entrada_en_linea(id_asignacion)` | Datos para el algoritmo en línea (solo ids, sin nombres): horarios, disponibilidad sin exclusiones, resultados manuales y automáticos, la versión, la selección de quien llama y sus exclusiones. Participantes y encargado. |
+| `entrada_en_linea(id_asignacion)` | Datos para el algoritmo en línea (solo ids, sin nombres): horarios, disponibilidad sin exclusiones, resultados manuales y automáticos, la versión, la selección de quien llama y sus exclusiones. Desde T24, por persona: si marcó algún bloque (`registrada`) y sus exclusiones. Participantes y encargado. |
 | `guardar_en_linea(id_asignacion, version, resultados)` | Reemplaza los resultados automáticos si la versión no cambió (si cambió, devuelve `false` y se recalcula). Rechaza resultados fuera de la disponibilidad o de las exclusiones, sobre cupos o máximos, con choques, o en que alguien distinto de quien llama pierda ayudantías. Participantes y encargado. |
 | `traspasar_cupo(desde, hacia)` | Pasa un cupo de un horario a otro de la misma asignación. Solo el encargado. |
 | `traspasar_a_bloque(desde, id_bloque)` | Crea un horario de un cupo en un bloque sin horario y resta uno al original; quienes marcaron el bloque quedan disponibles. Solo el encargado. |
 | `asignar_fuera_de_disponibilidad(id_horario, id_seleccion)` | Crea un resultado manual en un horario que la persona no marcó y quita sus horarios automáticos que chocan. Solo el encargado. |
 | `avisar_postulantes(id_asignacion, avisos, cambiar_plazo, plazo)` | Crea avisos con los bloques pedidos y, si se pide, cambia el plazo, en una sola transacción. Solo el encargado. |
 | `bajar_cupo(id_horario)` | Quita un cupo a un horario. Solo el encargado. |
+| `sincronizar_avisos_sistema(id_asignacion, avisos)` | Deja vigentes exactamente los avisos del sistema dados (`[{s, bloques}]`), sin tocar los del encargado: crea, actualiza (vuelve a quedar sin leer si cambian los bloques) o retira. Quita los bloques que la persona ya marcó. Bajo el umbral del 70% o sin cupos por cubrir, los retira todos. Valida que las personas sean de la asignación y los bloques de su planilla. Participantes y encargado (la aplicación la llama tras cada recálculo en línea). |
 
 ## En el repositorio
 

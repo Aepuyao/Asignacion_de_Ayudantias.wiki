@@ -157,6 +157,14 @@ Cada propuesta se aplica con una función de la base de datos, atómica y solo p
 
 Generar la asignación también recalcula en línea a partir de la actual (nadie pierde lo que tenía) y registra la fecha; desde ese momento los participantes ven sus horarios.
 
+## Avisos automáticos (T24)
+
+Cuando ya se registró buena parte de los ayudantes y quedan cupos sin cubrir, el sistema avisa por sí solo a quienes pueden ayudar a completar la asignación. Se considera **registrado** quien marcó al menos un bloque, y los avisos empiezan cuando la suma de los máximos de ayudantías de los registrados llega al **70% de los cupos totales**. El aviso no bloquea a nadie.
+
+A cada persona se le piden los bloques con horarios que no marcó y que, si marca **cualquiera** de ellos, cubren un cupo más sin que nadie pierda ayudantías: por sí misma o cediendo su lugar a otra, en cadena. Se calcula con la red residual de la asignación actual: todo camino de aumento termina en un horario con cupos libres, así que basta con ver si desde el bloque se llega al destino y si a la persona se llega desde el origen (dos búsquedas para todos). Si el bloque choca con algo que la persona ya marcó, se prueba en la red con aristas temporales. No se piden horarios de los que el encargado sacó a la persona.
+
+Tras cada recálculo en línea, la aplicación envía los avisos a `sincronizar_avisos_sistema`, que deja a lo más uno vigente por persona: lo actualiza si cambian los bloques pedidos y lo retira cuando ya no hace falta (cupo cubierto o bloques ya marcados). Los avisos del encargado no se tocan. La base de datos vuelve a revisar el umbral y que falten cupos.
+
 ## Planes completos (T25)
 
 Las propuestas cubren de a un cupo. Un **plan** traslada a la vez todos los cupos sin cubrir que se pueda y deja la mayor cobertura posible, sin que nadie pierda ayudantías ni quede fuera de su disponibilidad. El total de cupos no cambia: cada cupo agregado sale de un horario donde sobra. Hay tres tipos:
@@ -229,6 +237,16 @@ planesCompletos(entrada, { bloquesPropuestos, tipos: ["predefinidos", "propuesto
 // hacia es { idHorario } o { idBloque }; desde null en un movimiento = recibe una ayudantía más
 ```
 
+Para los avisos automáticos:
+
+```ts
+import { avisosParaCompletar } from "@/lib/asignacion/algoritmo";
+import { alcanzaUmbralAvisos } from "@/lib/asignacion/en-linea";
+
+avisosParaCompletar(entrada, excluidosPorPersona); // → [{ idSeleccion, bloques: ["id_bloque", …] }, …]
+alcanzaUmbralAvisos({ horarios, selecciones, registradas }); // true desde el 70%
+```
+
 `excluidos` (opcional) son los horarios de los que el encargado sacó a la persona: no se le sugieren. `bloquesPropuestos` son los bloques sin horario de `seleccion_bloque`, con quiénes los marcaron. Para agrupar horarios en bloques se usa `idBloque` de cada horario (si falta, el día y la hora de inicio).
 
 Los nombres siguen el [[Modelo de Datos|Modelo-de-Datos]]: `horario.cant_ayudantes`, `seleccion.cant_ayudantias` y `seleccion_horario` como lista de horarios marcados. Las horas se aceptan con o sin segundos, como las entrega Postgres. Los horarios desconocidos o repetidos en una selección se ignoran; los ids repetidos y las horas inválidas producen un error.
@@ -254,6 +272,13 @@ En [`src/lib/asignacion/incremental.test.ts`](https://github.com/Aepuyao/Asignac
 - Casos puntuales: movimientos en cadena, choques con lo que la persona ya tiene, bloques que chocan con dos grupos, orden y límite.
 - Bloques que ayudan sin sugerir horarios excluidos por el encargado.
 - Con 1000 postulantes: la asignación incremental tarda menos de 100 ms y las propuestas menos de 1 segundo (medido: unos 20–70 ms y 250 ms con 57 horarios sin cubrir).
+
+Para los avisos automáticos, en `incremental.test.ts` y `en-linea.test.ts`:
+
+- **300 casos chicos al azar** comparados con una búsqueda exhaustiva: a cada persona se le piden exactamente los bloques que, marcados, suben la cobertura sin que nadie pierda (durante el desarrollo, 3000 casos sin diferencias).
+- Casos puntuales: avisos directos y cediendo el lugar, exclusiones del encargado, asignación completa.
+- El umbral justo bajo y sobre el 70%, sin cupos y sin pedir avisos.
+- Con 1000 postulantes, los avisos en menos de 1 segundo (medido: unos 90 ms).
 
 En [`src/lib/asignacion/planes.test.ts`](https://github.com/Aepuyao/Asignacion_de_Ayudantias/blob/main/src/lib/asignacion/planes.test.ts), para los planes completos:
 
